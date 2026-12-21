@@ -244,4 +244,3 @@ container, and a Docker build.
 
 MIT, see [LICENSE](LICENSE).
 
-Designed and directed by Saket Gupta; code largely written with Claude (AI pair-programmer).
