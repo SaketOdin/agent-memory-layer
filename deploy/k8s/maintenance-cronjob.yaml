@@ -1,0 +1,24 @@
+# Decay + retention sweep (docs/adr/0004). Calls the admin endpoint once an hour.
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: aml-maintenance, namespace: aml }
+spec:
+  schedule: "17 * * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          securityContext: { runAsNonRoot: true, runAsUser: 10001 }
+          containers:
+            - name: sweep
+              image: curlimages/curl:8.11.1
+              env:
+                - name: AML_ADMIN_KEY
+                  valueFrom: { secretKeyRef: { name: aml-secrets, key: AML_ADMIN_KEY } }
+              args: ["-fsS", "-X", "POST", "-H", "X-Admin-Key: $(AML_ADMIN_KEY)",
+                     "http://aml-api.aml.svc/admin/maintenance"]
+              securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true,
+                                 capabilities: { drop: ["ALL"] } }

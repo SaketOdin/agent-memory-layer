@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: aml-config, namespace: aml }
+data:
+  AML_ENV: prod
+  AML_STORE: postgres
+  AML_LLM_PROVIDER: claude
+  AML_CLAUDE_MODEL: claude-opus-5-5
+  AML_CLAUDE_EXTRACT_EFFORT: low
+  AML_CLAUDE_CHAT_EFFORT: medium
+  AML_TOKEN_BUDGET: "300"
+  AML_RETENTION_DAYS: '{"event": 365, "health": 90}'
+  AML_BLOCKED_PII: credit_card,gov_id
+# Secrets (ANTHROPIC_API_KEY, AML_DATABASE_URL, AML_API_KEYS, AML_ADMIN_KEY) live in the
+# `aml-secrets` Secret, ideally synced from a secrets manager. Never commit them.
