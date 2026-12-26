@@ -8,7 +8,9 @@ Update rules (docs/adr/0002-supersede-not-overwrite.md):
   the old row keeps its text, gets ``status=superseded``, ``valid_to=now`` and
   ``superseded_by=<new id>``; the new row records ``supersedes=<old id>``.
 * **Unslotted** candidate: if an active memory of the same category has cosine >=
-  ``dedupe_threshold`` it is reinforced instead of duplicated.
+  ``dedupe_threshold`` and the candidate adds no word, number or negation to it, it is
+  reinforced instead of duplicated. Otherwise the new text is stored: a duplicate row is cheaper
+  than losing a changed fact.
 * Deleted content leaves a tombstone (hash only). A candidate whose content matches a tombstone
   and was *observed before the deletion* (a replayed transcript, a backfill, an assistant reply
   still quoting it) is dropped, so deleted facts cannot be resurrected. Something the user says
@@ -40,7 +42,7 @@ from aml.domain import (
 from aml.observability import MEMORY_WRITES
 from aml.pii import detect_pii
 from aml.ports import Clock, Embedder, MemoryStore
-from aml.text import terms
+from aml.text import adds_information, terms
 
 log = structlog.get_logger(__name__)
 
@@ -107,7 +109,9 @@ class WritePipeline:
             pool = self._store.candidates(user_id, embedding, terms(search_text(cand.text, cand.slot)), 10,
                                           [Status.ACTIVE, Status.ARCHIVED])  # a re-mention revives archived
             for other in pool:
-                if other.category == cand.category and cosine(embedding, other.embedding) >= self.cfg.dedupe_threshold:
+                if (other.category == cand.category
+                        and cosine(embedding, other.embedding) >= self.cfg.dedupe_threshold
+                        and not adds_information(cand.text, other.text)):
                     return self._reinforce(other, cand, now, actor)
 
         mem = Memory(

@@ -47,6 +47,30 @@ def terms(text: str) -> list[str]:
     return list(seen)
 
 
+_NEGATION_TEXT = """no not never none nor neither without cannot cant dont doesnt didnt wont isnt arent wasnt
+werent hasnt havent hadnt wouldnt shouldnt couldnt stopped quit former formerly"""
+_NEGATIONS = frozenset(_NEGATION_TEXT.split())
+
+
+def adds_information(new: str, existing: str) -> bool:
+    """True when ``new`` says something ``existing`` does not.
+
+    Cosine similarity alone cannot tell: "allergic to peanuts" and "not allergic to peanuts", or
+    "25 mg" and "50 mg", are near-identical vectors but opposite facts. Any content word, number
+    or negation that is only in the new text counts as new information, and so does a negation that is gone.
+    """
+    if set(terms(new)) - set(terms(existing)):
+        return True
+
+    def digits(text: str) -> set[str]:
+        return set(re.findall(r"\d+(?:[.,]\d+)*", text))
+
+    def negations(text: str) -> int:
+        return sum(w in _NEGATIONS for w in words(re.sub(r"['\u2019]", "", text)))
+
+    return bool(digits(new) - digits(existing)) or negations(new) != negations(existing)
+
+
 def estimate_tokens(text: str) -> int:
     """~4 characters per token. A deliberate approximation: the eval reports it as an estimate."""
     return max(1, math.ceil(len(text) / 4)) if text else 0
