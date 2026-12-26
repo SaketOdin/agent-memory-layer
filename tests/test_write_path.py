@@ -1,3 +1,5 @@
+import pytest
+
 from aml.domain import CandidateMemory, Category, Extraction, ForgetRequest, MemoryKind, Status, TurnInput
 
 
@@ -31,6 +33,22 @@ def test_unslotted_near_duplicate_is_deduped(env):
     out = env.service.save("u", c.model_copy())
     assert out.action == "reinforced"
     assert len(env.service.list_memories("u")) == 1
+
+
+@pytest.mark.parametrize(("old", "new"), [
+    ("User is allergic to peanuts", "User is not allergic to peanuts"),
+    ("User isn't allergic to peanuts", "User is allergic to peanuts"),
+    ("User takes atenolol 50 mg every morning for blood pressure",
+     "User takes atenolol 25 mg every morning for blood pressure"),
+    ("User has 2 kids at the primary school in town", "User has 3 kids at the primary school in town"),
+    ("User must send the weekly status report to the finance team every Monday",
+     "User must send the weekly status report to the finance team every Friday"),
+])
+def test_changed_fact_is_not_dropped_as_a_duplicate(env, old, new):
+    env.service.save("u", CandidateMemory(text=old, category=Category.FACT))
+    out = env.service.save("u", CandidateMemory(text=new, category=Category.FACT))
+    assert out.action == "created"
+    assert {m.text for m in env.service.list_memories("u")} == {old, new}
 
 
 def test_blocked_pii_is_never_stored_or_audited_with_content(env):
